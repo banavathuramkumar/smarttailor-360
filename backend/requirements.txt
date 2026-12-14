@@ -1,0 +1,16 @@
+fastapi
+uvicorn
+pydantic
+python-multipart
+sqlalchemy
+opencv-python-headless
+mediapipe
+numpy
+pillow
+reportlab
+scikit-learn
+xgboost
+pandas
+joblib
+pytest
+httpx

@@ -1,0 +1,34 @@
+# Dependencies & Virtual Environments
+node_modules/
+frontend/node_modules/
+backend/.venv/
+.venv/
+venv/
+
+# Build & Cache Outputs
+frontend/dist/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+backend/.pytest_cache/
+
+# Test Files (excluded per project preference)
+backend/tests/
+tests/
+
+# Local Database, Env & Temporary Runtime Files
+backend/smarttailor360.db
+*.db
+backend/.env
+.env
+backend/tmp_uploads/
+backend/tmp_reports/
+
+# Raw Datasets (see backend/ml/DATASET_SETUP.md)
+backend/ml/data/
+
+# OS & Editor Files
+.DS_Store
+Thumbs.db
+*.log
