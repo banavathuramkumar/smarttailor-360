@@ -2,6 +2,10 @@
 
 **Software-Based Project · Computer Vision + Machine Learning + 3D Visualization**
 
+- **Live Web App:** https://smarttailor360.netlify.app
+- **Backend API & Docs:** https://smarttailor-360-api.onrender.com/docs
+- **GitHub Repository:** https://github.com/banavathuramkumar/smarttailor-360
+
 SmartTailor 360 is a full-stack intelligent tailoring platform that transforms front and side body photographs into calibrated body measurements, gender-specific interactive 3D wireframe visualizations, clothing size recommendations, pattern-geometry fabric consumption estimates, and downloadable 4-page PDF reports.
 
 ---
