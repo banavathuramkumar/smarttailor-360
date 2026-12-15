@@ -13,37 +13,50 @@ def segment_body_silhouette(
     Returns a binary uint8 mask (0 or 255).
     """
     h, w, _ = bgr_image.shape
-    mask = np.zeros((h, w), np.uint8)
+    # Downscale for fast, low-memory GrabCut on cloud hosts, then resize mask back
+    max_gc_h = 480
+    scale = min(1.0, max_gc_h / float(h))
+    if scale < 1.0:
+        gc_w = max(32, int(w * scale))
+        gc_h = max(48, int(h * scale))
+        work_bgr = cv2.resize(bgr_image, (gc_w, gc_h), interpolation=cv2.INTER_AREA)
+    else:
+        gc_w, gc_h = w, h
+        work_bgr = bgr_image
+
+    mask = np.zeros((gc_h, gc_w), np.uint8)
 
     if landmarks and "left_shoulder" in landmarks and "right_ankle" in landmarks:
-        xs = [lm["px"] for lm in landmarks.values()]
-        ys = [lm["py"] for lm in landmarks.values()]
-        pad_x = int(w * 0.10)
-        pad_y_top = int(h * 0.08)
-        pad_y_bot = int(h * 0.05)
+        xs = [lm["px"] * scale for lm in landmarks.values()]
+        ys = [lm["py"] * scale for lm in landmarks.values()]
+        pad_x = int(gc_w * 0.10)
+        pad_y_top = int(gc_h * 0.08)
+        pad_y_bot = int(gc_h * 0.05)
         x1 = max(2, int(min(xs)) - pad_x)
         y1 = max(2, int(min(ys)) - pad_y_top)
-        x2 = min(w - 3, int(max(xs)) + pad_x)
-        y2 = min(h - 3, int(max(ys)) + pad_y_bot)
+        x2 = min(gc_w - 3, int(max(xs)) + pad_x)
+        y2 = min(gc_h - 3, int(max(ys)) + pad_y_bot)
         rect = (x1, y1, max(20, x2 - x1), max(40, y2 - y1))
     else:
-        rect = (int(w * 0.15), int(h * 0.05), int(w * 0.70), int(h * 0.90))
+        rect = (int(gc_w * 0.15), int(gc_h * 0.05), int(gc_w * 0.70), int(gc_h * 0.90))
 
     bgd_model = np.zeros((1, 65), np.float64)
     fgd_model = np.zeros((1, 65), np.float64)
 
     try:
-        cv2.grabCut(bgr_image, mask, rect, bgd_model, fgd_model, 3, cv2.GC_INIT_WITH_RECT)
+        cv2.grabCut(work_bgr, mask, rect, bgd_model, fgd_model, 2, cv2.GC_INIT_WITH_RECT)
         fg_mask = np.where((mask == cv2.GC_FGD) | (mask == cv2.GC_PR_FGD), 255, 0).astype(np.uint8)
     except cv2.error:
         # Fallback to Otsu thresholding on luminance if GrabCut fails on tiny/uniform images
-        gray = cv2.cvtColor(bgr_image, cv2.COLOR_BGR2GRAY)
+        gray = cv2.cvtColor(work_bgr, cv2.COLOR_BGR2GRAY)
         _, fg_mask = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
 
     # Clean noise with morphological closing + opening
     kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
     fg_mask = cv2.morphologyEx(fg_mask, cv2.MORPH_CLOSE, kernel, iterations=2)
     fg_mask = cv2.morphologyEx(fg_mask, cv2.MORPH_OPEN, kernel, iterations=1)
+    if scale < 1.0:
+        fg_mask = cv2.resize(fg_mask, (w, h), interpolation=cv2.INTER_NEAREST)
     return fg_mask
 
 

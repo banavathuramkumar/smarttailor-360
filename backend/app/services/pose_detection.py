@@ -1,4 +1,5 @@
 import base64
+import threading
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 import cv2
@@ -7,6 +8,9 @@ import numpy as np
 from app.core.config import MODEL_ARTIFACTS_DIR
 
 POSE_MODEL_PATH = MODEL_ARTIFACTS_DIR / "pose_landmarker_lite.task"
+_LANDMARKER_LOCK = threading.Lock()
+_LANDMARKER_INSTANCE = None
+_LANDMARKER_ERROR: Optional[str] = None
 
 # Standard MediaPipe 33-landmark indices
 LANDMARK_NAMES = {
@@ -56,43 +60,44 @@ POSE_NAME_CONNECTIONS = [
 ]
 
 
+def _get_landmarker():
+    global _LANDMARKER_INSTANCE, _LANDMARKER_ERROR
+    if _LANDMARKER_INSTANCE is not None:
+        return _LANDMARKER_INSTANCE
+    if not POSE_MODEL_PATH.exists():
+        _LANDMARKER_ERROR = f"Model file missing at {POSE_MODEL_PATH}"
+        return None
+    with _LANDMARKER_LOCK:
+        if _LANDMARKER_INSTANCE is not None:
+            return _LANDMARKER_INSTANCE
+        try:
+            BaseOptions = mp.tasks.BaseOptions
+            PoseLandmarker = mp.tasks.vision.PoseLandmarker
+            PoseLandmarkerOptions = mp.tasks.vision.PoseLandmarkerOptions
+            VisionRunningMode = mp.tasks.vision.RunningMode
+
+            options = PoseLandmarkerOptions(
+                base_options=BaseOptions(
+                    model_asset_buffer=POSE_MODEL_PATH.read_bytes(),
+                    delegate=BaseOptions.Delegate.CPU,
+                ),
+                running_mode=VisionRunningMode.IMAGE,
+                num_poses=1,
+                min_pose_detection_confidence=0.45,
+                min_pose_presence_confidence=0.45,
+                min_tracking_confidence=0.45,
+            )
+            _LANDMARKER_INSTANCE = PoseLandmarker.create_from_options(options)
+            _LANDMARKER_ERROR = None
+            return _LANDMARKER_INSTANCE
+        except Exception as exc:
+            _LANDMARKER_ERROR = f"{type(exc).__name__}: {exc}"
+            return None
+
+
 def check_landmarker_status():
-    if not POSE_MODEL_PATH.exists():
-        return False, f"Model file missing at {POSE_MODEL_PATH}"
-    try:
-        lm = _create_landmarker(raise_err=True)
-        if lm is not None:
-            lm.close()
-        return True, None
-    except Exception as exc:
-        return False, f"{type(exc).__name__}: {exc}"
-
-
-def _create_landmarker(raise_err: bool = False):
-    if not POSE_MODEL_PATH.exists():
-        return None
-    try:
-        BaseOptions = mp.tasks.BaseOptions
-        PoseLandmarker = mp.tasks.vision.PoseLandmarker
-        PoseLandmarkerOptions = mp.tasks.vision.PoseLandmarkerOptions
-        VisionRunningMode = mp.tasks.vision.RunningMode
-
-        options = PoseLandmarkerOptions(
-            base_options=BaseOptions(
-                model_asset_buffer=POSE_MODEL_PATH.read_bytes(),
-                delegate=BaseOptions.Delegate.CPU,
-            ),
-            running_mode=VisionRunningMode.IMAGE,
-            num_poses=1,
-            min_pose_detection_confidence=0.45,
-            min_pose_presence_confidence=0.45,
-            min_tracking_confidence=0.45,
-        )
-        return PoseLandmarker.create_from_options(options)
-    except Exception:
-        if raise_err:
-            raise
-        return None
+    lm = _get_landmarker()
+    return (lm is not None), _LANDMARKER_ERROR
 
 
 def _detect_pose_opencv(rgb_image: np.ndarray, view: str = "front") -> Optional[Dict[str, Any]]:
@@ -193,12 +198,13 @@ def detect_pose(rgb_image: np.ndarray, view: str = "front") -> Dict[str, Any]:
     Run MediaPipe PoseLandmarker on an RGB image, with OpenCV HOG + silhouette fallback.
     """
     h, w, _ = rgb_image.shape
-    landmarker = _create_landmarker()
+    landmarker = _get_landmarker()
 
     if landmarker is not None:
         try:
             mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb_image)
-            result = landmarker.detect(mp_image)
+            with _LANDMARKER_LOCK:
+                result = landmarker.detect(mp_image)
             if result.pose_landmarks and len(result.pose_landmarks) > 0:
                 raw_lms = result.pose_landmarks[0]
                 landmarks: Dict[str, Dict[str, float]] = {}
@@ -221,11 +227,6 @@ def detect_pose(rgb_image: np.ndarray, view: str = "front") -> Dict[str, Any]:
                 }
         except Exception:
             pass
-        finally:
-            try:
-                landmarker.close()
-            except Exception:
-                pass
 
     # Fallback to OpenCV CV detector if MediaPipe is unavailable or fails on headless host
     cv_res = _detect_pose_opencv(rgb_image, view=view)

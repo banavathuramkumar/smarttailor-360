@@ -56,12 +56,17 @@ def run_body_analysis(
         side_rgb, side_bgr, _, _ = preprocess_image_bytes(side_bytes)
         stages.append({"stage": 2, "label": "Image preprocessing", "status": "completed", "detail": "EXIF orientation, resizing & LAB CLAHE applied."})
 
-        front_pose = detect_pose(front_rgb)
-        side_pose = detect_pose(side_rgb)
-        front_landmarks = front_pose.get("landmarks", {})
-        side_landmarks = side_pose.get("landmarks", {})
-        front_preview = front_pose.get("overlay_b64")
-        side_preview = side_pose.get("overlay_b64")
+        existing_artifact = db.query(AnalysisArtifact).filter(AnalysisArtifact.session_id == session_id).first()
+        if existing_artifact and existing_artifact.front_landmarks and existing_artifact.side_landmarks:
+            front_landmarks = existing_artifact.front_landmarks
+            side_landmarks = existing_artifact.side_landmarks
+        else:
+            front_pose = detect_pose(front_rgb, view="front")
+            side_pose = detect_pose(side_rgb, view="side")
+            front_landmarks = front_pose.get("landmarks", {})
+            side_landmarks = side_pose.get("landmarks", {})
+            front_preview = front_pose.get("overlay_b64")
+            side_preview = side_pose.get("overlay_b64")
         stages.append({
             "stage": 3,
             "label": "Detecting human body landmarks",
