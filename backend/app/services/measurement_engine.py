@@ -175,10 +175,14 @@ def estimate_measurements(
         hip_y = int(hip_mid_y + (ankle_mid_y - hip_mid_y) * 0.08)
         neck_y = int(front_landmarks["nose"]["py"] + (shoulder_mid_y - front_landmarks["nose"]["py"]) * 0.68)
 
+        neck_cx = int((ls["px"] + rs["px"]) * 0.5)
+        neck_half_px = max(12, int(9.0 / max(front_scale, 0.05)))
         chest_w_cm = measure_horizontal_span_at_y(front_mask, chest_y, x_left_torso, x_right_torso) * front_scale
         waist_w_cm = measure_horizontal_span_at_y(front_mask, waist_y, x_left_torso, x_right_torso) * front_scale
         hip_w_cm = measure_horizontal_span_at_y(front_mask, hip_y, x_left_torso, x_right_torso) * front_scale
-        neck_w_cm = measure_horizontal_span_at_y(front_mask, neck_y, x_left_torso, x_right_torso) * front_scale
+        neck_w_cm = measure_horizontal_span_at_y(
+            front_mask, neck_y, max(0, neck_cx - neck_half_px), neck_cx + neck_half_px
+        ) * front_scale
 
         if side_mask is not None and side_scale is not None and "left_shoulder" in side_landmarks and "left_hip" in side_landmarks:
             s_sh_y = (side_landmarks["left_shoulder"]["py"] + side_landmarks["right_shoulder"]["py"]) / 2.0
@@ -191,8 +195,10 @@ def estimate_measurements(
         else:
             chest_d_cm, waist_d_cm, hip_d_cm, neck_d_cm = chest_w_cm * 0.68, waist_w_cm * 0.70, hip_w_cm * 0.65, neck_w_cm * 0.92
 
-        if neck_w_cm > 7.0:
-            values["neck_circumference"] = round(max(28.0, min(52.0, _ramanujan_ellipse_circumference(neck_w_cm, neck_d_cm))), 1)
+        if 8.5 < neck_w_cm < 16.5:
+            cv_neck = _ramanujan_ellipse_circumference(neck_w_cm, neck_d_cm)
+            blended_neck = 0.60 * cv_neck + 0.40 * values["neck_circumference"]
+            values["neck_circumference"] = round(max(28.0, min(48.0, blended_neck)), 1)
             methods["neck_circumference"] = "direct_geometric"
             statuses["neck_circumference"] = "estimated"
             notes["neck_circumference"] = "Measured from CV neck silhouette span."
@@ -216,12 +222,17 @@ def estimate_measurements(
                     statuses[m_key] = "estimated"
                     notes[m_key] = "Ellipse circumference from CV front width and side depth."
 
-        # Knee circumference from CV
+        # Knee circumference from CV (bounded around knee landmark in cm)
         if "left_knee" in front_landmarks:
             lk = front_landmarks["left_knee"]
-            knee_w_cm = measure_horizontal_span_at_y(front_mask, int(lk["py"]), max(0, int(lk["px"]) - 40), int(lk["px"]) + 40) * front_scale
-            if 6.5 < knee_w_cm < 22.0:
-                values["knee_circumference"] = round(max(28.0, min(55.0, _ramanujan_ellipse_circumference(knee_w_cm, knee_w_cm * 0.92))), 1)
+            knee_half_px = max(12, int(8.5 / max(front_scale, 0.05)))
+            knee_w_cm = measure_horizontal_span_at_y(
+                front_mask, int(lk["py"]), max(0, int(lk["px"]) - knee_half_px), int(lk["px"]) + knee_half_px
+            ) * front_scale
+            if 7.5 < knee_w_cm < 15.8:
+                cv_knee = _ramanujan_ellipse_circumference(knee_w_cm, knee_w_cm * 0.92)
+                blended_knee = 0.60 * cv_knee + 0.40 * values["knee_circumference"]
+                values["knee_circumference"] = round(max(28.0, min(48.0, blended_knee)), 1)
                 methods["knee_circumference"] = "direct_geometric"
                 statuses["knee_circumference"] = "estimated"
                 notes["knee_circumference"] = "Extracted from knee-level leg silhouette span."
