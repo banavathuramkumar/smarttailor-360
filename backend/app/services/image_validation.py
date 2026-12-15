@@ -50,7 +50,7 @@ def validate_body_image(
         recommendations.append("Wear fitted clothing that contrasts with a plain background.")
 
     # 4. Pose detection & full-body visibility
-    pose_res = detect_pose(rgb_image)
+    pose_res = detect_pose(rgb_image, view=view)
     landmarks = pose_res.get("landmarks", {})
     landmarks_detected = bool(pose_res.get("detected"))
 

@@ -81,7 +81,7 @@ def _create_landmarker():
         return None
 
 
-def _detect_pose_opencv(rgb_image: np.ndarray) -> Optional[Dict[str, Any]]:
+def _detect_pose_opencv(rgb_image: np.ndarray, view: str = "front") -> Optional[Dict[str, Any]]:
     """
     OpenCV Computer Vision fallback when MediaPipe Pose cannot initialize on a headless host.
     Uses HOG person detection + silhouette contour width profiling to locate body landmarks.
@@ -135,8 +135,11 @@ def _detect_pose_opencv(rgb_image: np.ndarray) -> Optional[Dict[str, Any]]:
     else:
         sh_span = (bw * 0.58) / float(w)
 
-    half_sh = max(0.035, min(0.20, sh_span * 0.36))
-    half_hip = max(0.03, half_sh * 0.72)
+    if view == "side":
+        half_sh = max(0.025, min(0.09, sh_span * 0.20))
+    else:
+        half_sh = max(0.06, min(0.20, sh_span * 0.36))
+    half_hip = max(0.025, half_sh * 0.72)
 
     def mk(nx: float, ny: float, vis: float = 0.85) -> Dict[str, float]:
         nx_c = float(np.clip(nx, 0.01, 0.99))
@@ -179,7 +182,7 @@ def _detect_pose_opencv(rgb_image: np.ndarray) -> Optional[Dict[str, Any]]:
     }
 
 
-def detect_pose(rgb_image: np.ndarray) -> Dict[str, Any]:
+def detect_pose(rgb_image: np.ndarray, view: str = "front") -> Dict[str, Any]:
     """
     Run MediaPipe PoseLandmarker on an RGB image, with OpenCV HOG + silhouette fallback.
     """
@@ -219,7 +222,7 @@ def detect_pose(rgb_image: np.ndarray) -> Dict[str, Any]:
                 pass
 
     # Fallback to OpenCV CV detector if MediaPipe is unavailable or fails on headless host
-    cv_res = _detect_pose_opencv(rgb_image)
+    cv_res = _detect_pose_opencv(rgb_image, view=view)
     if cv_res is not None:
         return cv_res
 
