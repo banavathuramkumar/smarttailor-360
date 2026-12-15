@@ -344,7 +344,7 @@ export default function BodyViewer3D({
 
       {/* Measurement Legend */}
       {!compact && (
-        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+        <div className="mt-3 grid gap-2 [grid-template-columns:repeat(auto-fit,minmax(112px,1fr))]">
           {MEASUREMENT_LINES.map((line) => {
             const isSelected = selectedKey === line.key;
             return (
