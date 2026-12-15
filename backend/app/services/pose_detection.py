@@ -44,20 +44,26 @@ POSE_CONNECTIONS = [
 def _create_landmarker():
     if not POSE_MODEL_PATH.exists():
         return None
-    BaseOptions = mp.tasks.BaseOptions
-    PoseLandmarker = mp.tasks.vision.PoseLandmarker
-    PoseLandmarkerOptions = mp.tasks.vision.PoseLandmarkerOptions
-    VisionRunningMode = mp.tasks.vision.RunningMode
+    try:
+        BaseOptions = mp.tasks.BaseOptions
+        PoseLandmarker = mp.tasks.vision.PoseLandmarker
+        PoseLandmarkerOptions = mp.tasks.vision.PoseLandmarkerOptions
+        VisionRunningMode = mp.tasks.vision.RunningMode
 
-    options = PoseLandmarkerOptions(
-        base_options=BaseOptions(model_asset_path=str(POSE_MODEL_PATH)),
-        running_mode=VisionRunningMode.IMAGE,
-        num_poses=1,
-        min_pose_detection_confidence=0.45,
-        min_pose_presence_confidence=0.45,
-        min_tracking_confidence=0.45,
-    )
-    return PoseLandmarker.create_from_options(options)
+        options = PoseLandmarkerOptions(
+            base_options=BaseOptions(
+                model_asset_path=str(POSE_MODEL_PATH),
+                delegate=BaseOptions.Delegate.CPU,
+            ),
+            running_mode=VisionRunningMode.IMAGE,
+            num_poses=1,
+            min_pose_detection_confidence=0.45,
+            min_pose_presence_confidence=0.45,
+            min_tracking_confidence=0.45,
+        )
+        return PoseLandmarker.create_from_options(options)
+    except Exception:
+        return None
 
 
 def detect_pose(rgb_image: np.ndarray) -> Dict[str, Any]:
@@ -93,8 +99,13 @@ def detect_pose(rgb_image: np.ndarray) -> Dict[str, Any]:
                     "landmarks": landmarks,
                     "overlay_b64": overlay_b64,
                 }
+        except Exception:
+            pass
         finally:
-            landmarker.close()
+            try:
+                landmarker.close()
+            except Exception:
+                pass
 
     return {
         "detected": False,
