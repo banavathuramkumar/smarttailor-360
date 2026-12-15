@@ -102,7 +102,7 @@ def validate_body_image(
                 else:
                     posture_ok = True
             elif view == "side":
-                if shoulder_dx > 0.19:
+                if shoulder_dx > 0.26:
                     issues.append("Side view appears angled toward the camera instead of perpendicular.")
                     recommendations.append("Turn 90 degrees sideways so the camera faces your profile.")
                 else:

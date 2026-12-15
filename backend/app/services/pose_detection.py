@@ -135,7 +135,7 @@ def _detect_pose_opencv(rgb_image: np.ndarray) -> Optional[Dict[str, Any]]:
     else:
         sh_span = (bw * 0.58) / float(w)
 
-    half_sh = max(0.035, min(0.22, sh_span * 0.42))
+    half_sh = max(0.035, min(0.20, sh_span * 0.36))
     half_hip = max(0.03, half_sh * 0.72)
 
     def mk(nx: float, ny: float, vis: float = 0.85) -> Dict[str, float]:
