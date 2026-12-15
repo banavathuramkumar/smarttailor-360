@@ -144,4 +144,4 @@ Open **`http://127.0.0.1:5173/`** in your browser.
 ## 8. Accuracy & Privacy Disclaimer
 
 - **Measurement Accuracy:** Uncalibrated single-camera photographs provide **estimated** body dimensions, not exact physical tape measurements. Values flagged as uncertain should be verified manually before final garment cutting.
-- **Privacy:** Body photographs require explicit user consent before processing and are automatically deleted after analysis unless the user opts in to save their session profile.
+- **Privacy:** Body photographs require explicit user consent before processing and are automatically deleted after analysis unless the user opts in to save their session profile. 
