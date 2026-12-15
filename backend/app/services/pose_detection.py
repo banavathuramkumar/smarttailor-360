@@ -56,7 +56,19 @@ POSE_NAME_CONNECTIONS = [
 ]
 
 
-def _create_landmarker():
+def check_landmarker_status():
+    if not POSE_MODEL_PATH.exists():
+        return False, f"Model file missing at {POSE_MODEL_PATH}"
+    try:
+        lm = _create_landmarker(raise_err=True)
+        if lm is not None:
+            lm.close()
+        return True, None
+    except Exception as exc:
+        return False, f"{type(exc).__name__}: {exc}"
+
+
+def _create_landmarker(raise_err: bool = False):
     if not POSE_MODEL_PATH.exists():
         return None
     try:
@@ -78,6 +90,8 @@ def _create_landmarker():
         )
         return PoseLandmarker.create_from_options(options)
     except Exception:
+        if raise_err:
+            raise
         return None
 
 
@@ -107,21 +121,13 @@ def _detect_pose_opencv(rgb_image: np.ndarray, view: str = "front") -> Optional[
     except Exception:
         box = None
 
-    # 2. Refine or find person silhouette via Canny + Otsu contour extraction
+    # 2. Only proceed if HOG found a real standing human bounding box
+    if box is None:
+        return None
     blurred = cv2.GaussianBlur(gray, (5, 5), 0)
     edges = cv2.Canny(blurred, 35, 110)
     kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9))
     closed = cv2.morphologyEx(edges, cv2.MORPH_CLOSE, kernel, iterations=2)
-    contours, _ = cv2.findContours(closed, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-
-    if box is None:
-        if not contours:
-            return None
-        largest = max(contours, key=cv2.contourArea)
-        bx, by, bw, bh = cv2.boundingRect(largest)
-        if bh < h * 0.38 or bw < w * 0.10 or (bw * bh) < (w * h * 0.06):
-            return None
-        box = (bx, by, bw, bh)
 
     bx, by, bw, bh = box
     cx = (bx + bw * 0.5) / float(w)

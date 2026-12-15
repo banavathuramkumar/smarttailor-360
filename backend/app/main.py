@@ -5,6 +5,7 @@ from fastapi.responses import JSONResponse
 from app.api.routes import analysis, fabric, garments, measurements, profile, reports, upload
 from app.core.config import settings
 from app.database.db import Base, engine
+from app.services.pose_detection import check_landmarker_status
 
 # Initialize database tables
 Base.metadata.create_all(bind=engine)
@@ -34,11 +35,14 @@ async def unhandled_exception_handler(request: Request, exc: Exception):
 
 @app.get("/health", tags=["Health"])
 def health_check():
+    ok, err = check_landmarker_status()
     return {
         "status": "ok",
         "service": settings.PROJECT_NAME,
         "version": settings.VERSION,
         "ml_model_loaded": settings.TRAINED_MODEL_PATH.exists(),
+        "mediapipe_pose_ready": ok,
+        "mediapipe_error": err,
     }
 
 
