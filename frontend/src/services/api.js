@@ -1,4 +1,5 @@
-const API_BASE = '/api/v1';
+const API_ROOT = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
+const API_BASE = `${API_ROOT}/api/v1`;
 
 async function handleResponse(res) {
   if (!res.ok) {
@@ -16,7 +17,7 @@ async function handleResponse(res) {
 
 export const api = {
   async health() {
-    const res = await fetch('/health');
+    const res = await fetch(`${API_ROOT}/health`);
     return handleResponse(res);
   },
 
